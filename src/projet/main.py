@@ -95,7 +95,7 @@ def main():
     elif args.commande == "init":
         initialisation()
     elif args.commande == "map":
-        initialisation()
+        generate_map()
     elif args.commande == "favorites":
         if args.favorite_commande == "add":
             favorite_add(args.station)

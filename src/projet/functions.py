@@ -593,7 +593,10 @@ def generate_map():
         if lon is None or lat is None:
             continue
 
-        properties = {k: v for k, v in station.items() if k not in ("lat", "lon")}
+        properties = {
+            k: v for k, v in station.items()
+            if k not in ("lat", "lon")
+        }
 
         feature = {
             "type": "Feature",
@@ -603,6 +606,7 @@ def generate_map():
             },
             "properties": properties
         }
+
         features.append(feature)
 
     geojson_data = {
@@ -629,5 +633,9 @@ def generate_map():
         )
     ).add_to(m)
 
-    m.save(data_dir / "carte_stations.html")
-    webbrowser.open(data_dir/"carte_stations.html", new=2)
+
+    carte_path = data_dir / "carte_stations.html"
+    m.save(carte_path)
+
+
+    webbrowser.open(carte_path.resolve().as_uri(), new=2)
