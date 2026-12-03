@@ -704,10 +704,7 @@ def generate_map():
     m.save(carte_path)
 
 
-<<<<<<< HEAD
-    webbrowser.open(carte_path.resolve().as_uri(), new=2)
 
-=======
     webbrowser.open(carte_path.resolve().as_uri())
 
 
