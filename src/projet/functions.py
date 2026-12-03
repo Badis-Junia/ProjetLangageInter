@@ -1,8 +1,9 @@
 import requests
 import yaml
+import csv
 import json
 from pathlib import Path
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from rich.console import Console
 from rich.panel import Panel
 from zoneinfo import ZoneInfo
@@ -11,7 +12,7 @@ from rich.table import Table
 import time
 import folium
 import webbrowser
-
+import logging
 
 PROJECT_DIR = Path(__file__).parent
 
@@ -703,5 +704,169 @@ def generate_map():
     m.save(carte_path)
 
 
+<<<<<<< HEAD
     webbrowser.open(carte_path.resolve().as_uri(), new=2)
 
+=======
+    webbrowser.open(carte_path.resolve().as_uri())
+
+
+
+
+def collect(interval=None, duration=None):
+
+    
+    config_path = Path.home() / ".config" / "velo" / "config.yaml"
+
+    with open(config_path, "r", encoding="utf-8") as file:
+        config = yaml.safe_load(file)
+
+    
+    if interval is None:
+        interval = config["collect"]["interval_seconds"]
+
+    if interval < 60:
+        raise ValueError("L'intervalle doit être au minimum de 60 secondes.")
+
+    
+    data_folder = Path(config["data"]["folder"])
+    history_folder = data_folder / "vlille" / "history"
+    history_folder.mkdir(parents=True, exist_ok=True)
+
+    
+    gbfs_url = config["network"]["gbfs_url"]
+
+    try:
+        response = requests.get(gbfs_url, timeout=15)
+        response.raise_for_status()
+        gbfs_data = response.json()
+
+        station_status_url = next(
+            feed["url"]
+            for feed in gbfs_data["data"]["feeds"]
+            if feed["name"] == "station_status"
+        )
+
+    except (requests.RequestException, KeyError, StopIteration) as error:
+        logging.error("Impossible de récupérer le flux GBFS : %s", error)
+        return
+
+    
+    dernier_timestamp = None
+
+    fichiers = sorted(history_folder.glob("*.csv"))
+
+    if fichiers:
+        with open(fichiers[-1], "r", encoding="utf-8", newline="") as file:
+            lignes = list(csv.DictReader(file))
+
+            if lignes:
+                dernier_timestamp = lignes[-1]["timestamp"]
+
+    
+    debut = datetime.now(ZoneInfo("Europe/Paris"))
+    fin = None
+    nombre_releves = 0
+
+    if duration is not None:
+        date_fin = time.monotonic() + duration
+    else:
+        date_fin = None
+
+    try:
+        while date_fin is None or time.monotonic() < date_fin:
+
+            try:
+                response = requests.get(station_status_url, timeout=15)
+                response.raise_for_status()
+
+                data = response.json()
+
+                
+                last_updated = data["last_updated"]
+
+                date_releve = datetime.fromtimestamp(
+                    last_updated,
+                    tz=ZoneInfo("Europe/Paris")
+                )
+
+                # mon timestamp que je vais utiliser
+                timestamp = date_releve.isoformat(timespec="seconds")
+
+                
+                if timestamp != dernier_timestamp:
+
+                    stations = data["data"]["stations"]
+
+                    
+                    nom_fichier = date_releve.strftime("%Y-%m-%d") + ".csv"
+                    chemin_fichier = history_folder / nom_fichier
+
+                    colonnes = [
+                        "timestamp",
+                        "station_id",
+                        "bikes",
+                        "docks",
+                        "is_installed",
+                        "is_renting",
+                        "is_returning",
+                        "last_reported"
+                    ]
+
+                    
+                    with open(
+                        chemin_fichier,
+                        "a",
+                        encoding="utf-8",
+                        newline=""
+                    ) as file:
+
+                        writer = csv.DictWriter(file, fieldnames=colonnes)
+
+                        if chemin_fichier.stat().st_size == 0:
+                            writer.writeheader()
+
+                        for station in stations:
+                            last_reported = datetime.fromtimestamp(
+                                station["last_reported"],
+                                tz=ZoneInfo("Europe/Paris")
+                            ).isoformat(timespec="seconds")
+
+                            writer.writerow({
+                                "timestamp": timestamp,
+                                "station_id": station["station_id"],
+                                "bikes": station["num_bikes_available"],
+                                "docks": station["num_docks_available"],
+                                "is_installed": station["is_installed"],
+                                "is_renting": station["is_renting"],
+                                "is_returning": station["is_returning"],
+                                "last_reported": last_reported
+                            })
+
+                    dernier_timestamp = timestamp
+                    nombre_releves += 1
+
+                    logging.info("Relevé enregistré : %s", timestamp)
+
+            except (requests.RequestException, KeyError, ValueError) as error:
+                logging.error("Erreur pendant la collecte : %s", error)
+
+            
+            if date_fin is not None:
+                temps_restant = date_fin - time.monotonic()
+
+                if temps_restant <= 0:
+                    break
+
+                time.sleep(min(interval, temps_restant))
+            else:
+                time.sleep(interval)
+
+    except KeyboardInterrupt:
+        logging.info("Collecte interrompue par l'utilisateur.")
+
+    
+    fin = datetime.now(ZoneInfo("Europe/Paris"))
+
+collect()
+>>>>>>> b17104e (une partie de collect)
