@@ -189,10 +189,20 @@ def refresh(afficher: bool = True):
 
     # Favorites
 
+    favorites = {}
     if FAVORITES_FILE.exists():
-        with FAVORITES_FILE.open("r", encoding="utf-8") as file:
-            favorites = json.load(file)
+        try:
+            with FAVORITES_FILE.open("r", encoding="utf-8") as file:
+                contenu = file.read().strip()
+                if contenu:
+                    data_fav = json.loads(contenu)
+                    if isinstance(data_fav, dict):
+                        favorites = data_fav
+        except json.JSONDecodeError:
+            with FAVORITES_FILE.open("w", encoding="utf-8") as file:
+                json.dump({}, file)
 
+    if favorites:
         ids_a_refresh = [int(station["station_id"]) for station in favorites.values()]
 
         for station_id in ids_a_refresh:
@@ -314,22 +324,37 @@ FAVORITES_FILE = PROJECT_DIR / "favorites" / "favorites.json"
 
 
 def favorite_state():
-    print(f"{'ID'}    {'Station':<20} {'Vélos':>6}  {'Places':>6}")
-    with open(FAVORITES_FILE, "r", encoding="utf-8") as jsonfile:
-        favorites = json.load(jsonfile)
-        for station_name, station in list(favorites.items()):
-            velos = station.get("num_bikes_available")
-            places = station.get("num_docks_available")
-            if velos == 0:
-                etat = "vide"
-            if places == 0:
-                etat = "plein"
-            else:
-                etat = ""
+    favorites = {}
+    if FAVORITES_FILE.exists():
+        try:
+            with FAVORITES_FILE.open("r", encoding="utf-8") as jsonfile:
+                contenu = jsonfile.read().strip()
+                if contenu:
+                    data_fav = json.loads(contenu)
+                    if isinstance(data_fav, dict):
+                        favorites = data_fav
+        except json.JSONDecodeError:
+            with FAVORITES_FILE.open("w", encoding="utf-8") as jsonfile:
+                json.dump({}, jsonfile)
 
-            print(
-                f"{int(station['station_id']):03d}   {station_name:<20} {velos:>6}  {places:>6}  {etat}"
-            )
+    if not favorites:
+        print("Aucun favori enregistré.")
+        return
+
+    print(f"{'ID'}    {'Station':<20} {'Vélos':>6}  {'Places':>6}")
+    for station_name, station in list(favorites.items()):
+        velos = station.get("num_bikes_available", 0)
+        places = station.get("num_docks_available", 0)
+        if velos == 0:
+            etat = "vide"
+        elif places == 0:
+            etat = "plein"
+        else:
+            etat = ""
+
+        print(
+            f"{int(station['station_id']):03d}   {station_name:<20} {velos:>6}  {places:>6}  {etat}"
+        )
 
 
 def favorite_add(id: int):
@@ -351,11 +376,18 @@ def favorite_add(id: int):
     }
 
     FAVORITES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    data = {}
     if FAVORITES_FILE.exists():
-        with FAVORITES_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-    else:
-        data = {}
+        try:
+            with FAVORITES_FILE.open("r", encoding="utf-8") as file:
+                contenu = file.read().strip()
+                if contenu:
+                    data_fav = json.loads(contenu)
+                    if isinstance(data_fav, dict):
+                        data = data_fav
+        except json.JSONDecodeError:
+            with FAVORITES_FILE.open("w", encoding="utf-8") as file:
+                json.dump({}, file)
 
     if any(str(station.get("station_id")) == str(id) for station in data.values()):
         print("Cette station est déjà dans vos favoris.")
@@ -369,32 +401,45 @@ def favorite_add(id: int):
             favoritePath = FAVORITES_FILE
             favoritePath.parent.mkdir(parents=True, exist_ok=True)
 
+            favorites = {}
             if favoritePath.exists():
                 try:
-                    with favoritePath.open() as jsonfile:
-                        favorites = json.load(jsonfile)
+                    with favoritePath.open("r", encoding="utf-8") as jsonfile:
+                        contenu = jsonfile.read().strip()
+                        if contenu:
+                            data_fav = json.loads(contenu)
+                            if isinstance(data_fav, dict):
+                                favorites = data_fav
                 except json.JSONDecodeError:
                     favorites = {}
-            else:
-                favorites = {}
 
             station_name = station_names.get(str(station["station_id"]))
             if station_name is None:
                 return
 
             favorites[station_name] = station
-            with favoritePath.open("w") as jsonfile:
-                json.dump(favorites, jsonfile, indent=2)
+            with favoritePath.open("w", encoding="utf-8") as jsonfile:
+                json.dump(favorites, jsonfile, indent=2, ensure_ascii=False)
             return
 
 
 def favorite_delete(id: int):
-    if not FAVORITES_FILE.exists():
-        print("Aucun fichier de favoris n'existe pour le moment.")
-        return
+    favorites = {}
+    if FAVORITES_FILE.exists():
+        try:
+            with FAVORITES_FILE.open("r", encoding="utf-8") as jsonfile:
+                contenu = jsonfile.read().strip()
+                if contenu:
+                    data_fav = json.loads(contenu)
+                    if isinstance(data_fav, dict):
+                        favorites = data_fav
+        except json.JSONDecodeError:
+            with FAVORITES_FILE.open("w", encoding="utf-8") as jsonfile:
+                json.dump({}, jsonfile)
 
-    with open(FAVORITES_FILE, "r", encoding="utf-8") as jsonfile:
-        favorites = json.load(jsonfile)
+    if not favorites:
+        print("Aucun favori n'existe pour le moment.")
+        return
 
     found = False
     for station_name, station in list(favorites.items()):
@@ -478,9 +523,18 @@ def dashboard(refresh_seconds: int | None = None):
         refresh_time = 60
 
     FAVORITES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    favoris_json = {}
     if FAVORITES_FILE.exists():
-        with FAVORITES_FILE.open("r", encoding="utf-8") as file:
-            favoris_json = json.load(file)
+        try:
+            with FAVORITES_FILE.open("r", encoding="utf-8") as file:
+                contenu = file.read().strip()
+                if contenu:
+                    data_fav = json.loads(contenu)
+                    if isinstance(data_fav, dict):
+                        favoris_json = data_fav
+        except json.JSONDecodeError:
+            with FAVORITES_FILE.open("w", encoding="utf-8") as file:
+                json.dump({}, file)
     else:
         favoris_json = {}
 
@@ -490,10 +544,21 @@ def dashboard(refresh_seconds: int | None = None):
     ).strftime("%d/%m/%Y %H:%M:%S")
 
     def charger_favoris_en_direct():
-        if not FAVORITES_FILE.exists():
+        favs = {}
+        if FAVORITES_FILE.exists():
+            try:
+                with FAVORITES_FILE.open("r", encoding="utf-8") as file:
+                    contenu = file.read().strip()
+                    if contenu:
+                        data_fav = json.loads(contenu)
+                        if isinstance(data_fav, dict):
+                            favs = data_fav
+            except json.JSONDecodeError:
+                with FAVORITES_FILE.open("w", encoding="utf-8") as file:
+                    json.dump({}, file)
+
+        if not favs:
             return {}
-        with FAVORITES_FILE.open("r", encoding="utf-8") as file:
-            favs = json.load(file)
 
         status_path = data_dir / "station_status.json"
         if status_path.exists():
@@ -639,3 +704,4 @@ def generate_map():
 
 
     webbrowser.open(carte_path.resolve().as_uri(), new=2)
+
