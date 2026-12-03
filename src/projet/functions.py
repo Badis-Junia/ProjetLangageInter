@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 from rich.live import Live
 from rich.table import Table
 import time
+import folium
+import webbrowser
 
 
 PROJECT_DIR = Path(__file__).parent
@@ -573,3 +575,59 @@ def dashboard(refresh_seconds: int | None = None):
                 live.update(generer_panneau(stats, favoris_json,network_last_updated, temps_restant, alerts_velo))
         except KeyboardInterrupt:
             pass
+
+def generate_map():
+    data_dir = Path.home() / ".local" / "share" / "velo"
+
+    with open(data_dir / "station_information.json", "r", encoding="utf-8") as fichier:
+        data = json.load(fichier)
+
+    stations = data["data"]["stations"]
+
+    features = []
+
+    for station in stations:
+        lon = station.get("lon")
+        lat = station.get("lat")
+
+        if lon is None or lat is None:
+            continue
+
+        properties = {k: v for k, v in station.items() if k not in ("lat", "lon")}
+
+        feature = {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [float(lon), float(lat)]
+            },
+            "properties": properties
+        }
+        features.append(feature)
+
+    geojson_data = {
+        "type": "FeatureCollection",
+        "features": features
+    }
+
+    with open(data_dir / "stations.geojson", "w", encoding="utf-8") as f:
+        json.dump(geojson_data, f, ensure_ascii=False, indent=2)
+
+    m = folium.Map(
+        location=[50.636, 3.063],
+        zoom_start=13,
+        tiles="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+        attr='&copy; OpenStreetMap France | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    )
+
+    folium.GeoJson(
+        geojson_data,
+        name="Stations V'Lille",
+        popup=folium.GeoJsonPopup(
+            fields=["name", "capacity", "post_code"],
+            aliases=["Station :", "Capacité :", "Code postal :"]
+        )
+    ).add_to(m)
+
+    m.save(data_dir / "carte_stations.html")
+    webbrowser.open(data_dir/"carte_stations.html", new=2)
