@@ -1,5 +1,5 @@
 import argparse
-from projet.functions import station_list, station_search, refresh, velo_status, dashboard, alerts
+from projet.functions import station_list, station_search, refresh, velo_status, dashboard, alerts, generate_map
 from projet.functions import init_parser as initialisation
 from projet.functions import favorite_add, favorite_delete, favorite_state
 from pathlib import Path
@@ -23,6 +23,9 @@ def main():
 
 
     subparsers.add_parser("refresh", help="Met à jour les données")
+
+    subparsers.add_parser("map", help="Met à jour les données")
+
 
 
     station_parser = subparsers.add_parser("station", help="Consulter une station")
@@ -90,6 +93,8 @@ def main():
     elif args.commande == "status":
         velo_status()
     elif args.commande == "init":
+        initialisation()
+    elif args.commande == "map":
         initialisation()
     elif args.commande == "favorites":
         if args.favorite_commande == "add":
