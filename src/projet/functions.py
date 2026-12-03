@@ -866,4 +866,4 @@ def collect(interval=None, duration=None):
     fin = datetime.now(ZoneInfo("Europe/Paris"))
 
 collect()
->>>>>>> b17104e (une partie de collect)
+
