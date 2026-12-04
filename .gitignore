@@ -4,4 +4,4 @@ src/projet/__pycache__/main.cpython-312.pyc
 tests/test_commandes.cpy
 tests/test_commandes.cpy
 src/projet/favorites/*
-tests/test_commandes.cpython-312-pytest-9.2.0.pyc
+tests/__pycache__/*
