@@ -948,5 +948,3 @@ def collect(interval=None, duration=None, until=None, once=False):
         print(f"Début : {debut.strftime('%d/%m/%Y %H:%M:%S')}")
         print(f"Fin : {fin.strftime('%d/%m/%Y %H:%M:%S')}")
         print(f"Durée : {duree}")
-
-collect()
