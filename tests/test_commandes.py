@@ -2,6 +2,8 @@ import json
 from unittest.mock import Mock, patch
 
 import pytest
+
+import pytest
 from projet.functions import (
     favorite_add,
     favorite_state,
