@@ -1,7 +1,10 @@
 from unittest.mock import Mock, patch
+import pytest, json
+from unittest.mock import patch, Mock
 
 from projet.functions import (
     favorite_state,
+    favorite_add,
     station_list,
     station_search,
 )
@@ -93,9 +96,77 @@ def test_favorite_state(capsys):
     assert "030   Rue de Gand" in captured.out
 
 
-def test_favorite_add():
-    pass
+def test_favorite_add(tmp_path):
+    fake_data = {
+        "data": {
+            "stations": [
+                {
+                    "station_id": "10",
+                    "num_bikes_available": 5,
+                    "vehicle_types_available": [
+                        {"count": 5, "vehicle_type_id": "bike"}
+                    ],
+                    "num_docks_available": 14,
+                    "is_installed": True,
+                    "is_renting": True,
+                    "is_returning": True,
+                    "last_reported": 1796294329,
+                }
+            ]
+        }
+    }
+
+    fake_data_information = {
+        "data": {
+            "stations": [
+                {
+                    "name": "Rihour",
+                    "capacity": 36,
+                    "station_id": "10",
+                    "lat": 50.63589,
+                    "lon": 3.062471,
+                    "post_code": "59000",
+                    "parking_type": "street_parking",
+                    "parking_hoop": True,
+                    "is_virtual_station": False,
+                }
+            ]
+        }
+    }
+
+    # crée deux réponses fictives en env restreint
+    fake_response = Mock()
+    fake_response.json.return_value = fake_data
+
+    mock_information = Mock()
+    mock_information.json.return_value = fake_data_information
+
+    # remplace le fichier json par un fichier temporaire
+    fake_file = tmp_path / "favorites.json"
+
+    with (
+        patch(
+            "projet.functions.requests.get",
+            side_effect=[fake_response, mock_information],
+        ),
+        patch("projet.functions.FAVORITES_FILE", fake_file),
+    ):
+        favorite_add(10)
+
+    with fake_file.open("r", encoding="utf-8") as file:
+        result = json.load(file)
+
+    assert "Rihour" in result
+    assert result["Rihour"]["station_id"] == "10"
 
 
 def test_favorite_delete():
+    pass
+
+
+def test_alerts():
+    pass
+
+
+def test_dashboard():
     pass
