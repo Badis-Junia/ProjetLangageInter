@@ -1,6 +1,5 @@
 from unittest.mock import Mock, patch
-import pytest, json
-from unittest.mock import patch, Mock
+import pytest, json, logging
 
 from projet.functions import (
     favorite_state,
@@ -10,9 +9,10 @@ from projet.functions import (
 )
 
 
-def test_station_list(capsys):
+@pytest.fixture()
+def test_station_list(caplog):
     """
-    capsys va capturer stdout (donc la sortie des print) ce qui va permettre de regarder
+    caplog va capturer caplog (donc ce qui sort dans le logger) ce qui va permettre de regarder
     si ce qui est capturé est bien ce qui est attendu par l'appel
     """
     fake_data = {
@@ -33,14 +33,13 @@ def test_station_list(capsys):
     with patch("projet.functions.requests.get", return_value=fake_response):
         station_list()
 
-    captured = capsys.readouterr()
-
-    assert "ID     Station" in captured.out
-    assert "001    Rihour" in captured.out
-    assert "100    Saint Maur" in captured.out
+    assert "ID     Station" in caplog.text
+    assert "001    Rihour" in caplog.text
+    assert "100    Saint Maur" in caplog.text
 
 
-def test_station_search(capsys):
+@pytest.fixture()
+def test_station_search(caplog):
     fake_data = {
         "data": {
             "stations": [
@@ -56,10 +55,8 @@ def test_station_search(capsys):
     with patch("projet.functions.requests.get", return_value=fake_response):
         station_search(search="1")
 
-    captured = capsys.readouterr()
-
-    assert "ID     Station" in captured.out
-    assert "001    Rihour" in captured.out
+    assert "ID     Station" in caplog.text
+    assert "001    Rihour" in caplog.text
 
 
 def test_refresh():
@@ -71,7 +68,8 @@ def test_velo_status():
     pass
 
 
-def test_favorite_state(capsys):
+@pytest.fixture()
+def test_favorite_state(caplog):
     fake_data = {
         "Rue de Gand": {
             "station_id": "30",
@@ -90,10 +88,9 @@ def test_favorite_state(capsys):
     fake_response.json.return_value = fake_data
 
     favorite_state()
-    captured = capsys.readouterr()
 
-    assert "ID    Station               Vélos  Places" in captured.out
-    assert "030   Rue de Gand" in captured.out
+    assert "ID    Station               Vélos  Places" in caplog.text
+    assert "030   Rue de Gand" in caplog.text
 
 
 def test_favorite_add(tmp_path):
