@@ -1,4 +1,3 @@
-
 import csv
 import json
 import logging
@@ -22,7 +21,7 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[logging.StreamHandler()]
+    handlers=[logging.StreamHandler()],
 )
 
 # ----------------------------------------------------------------------------
@@ -109,7 +108,13 @@ def init_parser(force: bool = False):
 
         logger.info("Connexion à V'Lille : OK (%s stations)", stations_amount)
 
-    except (requests.RequestException, OSError, ValueError, KeyError, TypeError) as error:
+    except (
+        requests.RequestException,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+    ) as error:
         logger.error("Erreur lors de l'initialisation : %s", error)
         raise
 
@@ -202,7 +207,7 @@ def refresh(afficher: bool = True):
             if afficher:
                 logger.info(
                     "Last updated (station_information.json) : %s",
-                    date.fromtimestamp(date_timestamp)
+                    date.fromtimestamp(date_timestamp),
                 )
 
         # System_Information
@@ -217,7 +222,7 @@ def refresh(afficher: bool = True):
             if afficher:
                 logger.info(
                     "Last updated (system_information.json) : %s",
-                    date.fromtimestamp(date_timestamp)
+                    date.fromtimestamp(date_timestamp),
                 )
 
         # Vehicle_Types
@@ -232,7 +237,7 @@ def refresh(afficher: bool = True):
             if afficher:
                 logger.info(
                     "Last updated (vehicle_types.json) : %s",
-                    date.fromtimestamp(date_timestamp)
+                    date.fromtimestamp(date_timestamp),
                 )
 
         # Favorites
@@ -258,8 +263,7 @@ def refresh(afficher: bool = True):
 
         if favorites:
             ids_a_refresh = [
-                int(station["station_id"])
-                for station in favorites.values()
+                int(station["station_id"]) for station in favorites.values()
             ]
 
             for station_id in ids_a_refresh:
@@ -271,7 +275,7 @@ def refresh(afficher: bool = True):
             if afficher:
                 logger.info(
                     "Last updated (favorites.json) : %s",
-                    date.fromtimestamp(date_timestamp)
+                    date.fromtimestamp(date_timestamp),
                 )
 
         if afficher:
@@ -282,7 +286,7 @@ def refresh(afficher: bool = True):
         OSError,
         ValueError,
         KeyError,
-        TypeError
+        TypeError,
     ) as error:
         logger.error("Erreur lors du rafraîchissement : %s", error)
         raise
@@ -371,7 +375,9 @@ def velo_status(afficher: bool = True):
         }
 
         if afficher:
-            logger.info("Stations          en service      %s/%s", en_service, len(informations))
+            logger.info(
+                "Stations          en service      %s/%s", en_service, len(informations)
+            )
             logger.info("                  hors service     %s", hors_service)
             logger.info("                  vides             %s", vides)
             logger.info("                  pleines           %s", pleines)
@@ -388,7 +394,7 @@ def velo_status(afficher: bool = True):
         OSError,
         ValueError,
         KeyError,
-        TypeError
+        TypeError,
     ) as error:
         logger.error("Erreur lors de la récupération des statuts : %s", error)
         raise
@@ -442,7 +448,7 @@ def favorite_state():
             station_name,
             velos,
             places,
-            etat
+            etat,
         )
 
 
@@ -644,9 +650,13 @@ def alerts(low_bikes, low_docks, afficher=True):
             }
 
             if afficher:
-                logger.info("Hors service (%s) %s", len(hors_service), ", ".join(hors_service))
+                logger.info(
+                    "Hors service (%s) %s", len(hors_service), ", ".join(hors_service)
+                )
                 logger.info("\nVides ou presque (%s) %s", len(vides), ", ".join(vides))
-                logger.info("\nPleines ou presque (%s) %s", len(pleines), ", ".join(pleines))
+                logger.info(
+                    "\nPleines ou presque (%s) %s", len(pleines), ", ".join(pleines)
+                )
 
             return alerts_velo
 
@@ -667,7 +677,9 @@ def dashboard(refresh_seconds: int | None = None):
     try:
         refresh(False)
 
-        with open(data_dir / "system_information.json", "r", encoding="utf-8") as fichier:
+        with open(
+            data_dir / "system_information.json", "r", encoding="utf-8"
+        ) as fichier:
             data = json.load(fichier)
 
         with open(config_file, "r", encoding="utf-8") as f:
@@ -745,8 +757,12 @@ def dashboard(refresh_seconds: int | None = None):
                     st_id = str(infos["station_id"])
 
                     if st_id in statuts:
-                        infos["num_bikes_available"] = statuts[st_id]["num_bikes_available"]
-                        infos["num_docks_available"] = statuts[st_id]["num_docks_available"]
+                        infos["num_bikes_available"] = statuts[st_id][
+                            "num_bikes_available"
+                        ]
+                        infos["num_docks_available"] = statuts[st_id][
+                            "num_docks_available"
+                        ]
 
             return favs
 
@@ -763,7 +779,7 @@ def dashboard(refresh_seconds: int | None = None):
             favoris_actuels,
             network_last_updated,
             secondes_restantes,
-            alerts_velo_actuelles
+            alerts_velo_actuelles,
         ):
 
             texte_fav = ""
@@ -778,7 +794,9 @@ def dashboard(refresh_seconds: int | None = None):
                     f"{velos} velos, {places} places disponibles\n"
                 )
 
-            hors_service = "\n - ".join(alerts_velo_actuelles["hors_service"]) or "Aucune"
+            hors_service = (
+                "\n - ".join(alerts_velo_actuelles["hors_service"]) or "Aucune"
+            )
             vides = "\n - ".join(alerts_velo_actuelles["vides"]) or "Aucune"
             pleines = "\n - ".join(alerts_velo_actuelles["pleines"]) or "Aucune"
 
@@ -800,16 +818,11 @@ def dashboard(refresh_seconds: int | None = None):
 
         with Live(
             generer_panneau(
-                stats,
-                favoris_json,
-                network_last_updated,
-                temps_restant,
-                alerts_velo
+                stats, favoris_json, network_last_updated, temps_restant, alerts_velo
             ),
             console=console,
             refresh_per_second=4,
         ) as live:
-
             try:
                 while True:
                     time.sleep(1)
@@ -821,15 +834,12 @@ def dashboard(refresh_seconds: int | None = None):
                         alerts_velo = alerts(low_bikes, low_docks, afficher=False)
 
                         with open(
-                            data_dir / "station_status.json",
-                            "r",
-                            encoding="utf-8"
+                            data_dir / "station_status.json", "r", encoding="utf-8"
                         ) as f:
                             status_data = json.load(f)
 
                         network_last_updated = datetime.fromtimestamp(
-                            status_data["last_updated"],
-                            tz=ZoneInfo("Europe/Paris")
+                            status_data["last_updated"], tz=ZoneInfo("Europe/Paris")
                         ).strftime("%d/%m/%Y %H:%M:%S")
 
                         temps_restant = refresh_time
@@ -840,14 +850,20 @@ def dashboard(refresh_seconds: int | None = None):
                             favoris_json,
                             network_last_updated,
                             temps_restant,
-                            alerts_velo
+                            alerts_velo,
                         )
                     )
 
             except KeyboardInterrupt:
                 logger.info("Dashboard interrompu par l'utilisateur.")
 
-    except (OSError, ValueError, KeyError, TypeError, requests.RequestException) as error:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        requests.RequestException,
+    ) as error:
         logger.error("Erreur dans le dashboard : %s", error)
         raise
 
@@ -859,7 +875,9 @@ def generate_map():
     data_dir = Path.home() / ".local" / "share" / "velo"
 
     try:
-        with open(data_dir / "station_information.json", "r", encoding="utf-8") as fichier:
+        with open(
+            data_dir / "station_information.json", "r", encoding="utf-8"
+        ) as fichier:
             data = json.load(fichier)
 
         stations = data["data"]["stations"]
@@ -873,26 +891,17 @@ def generate_map():
             if lon is None or lat is None:
                 continue
 
-            properties = {
-                k: v for k, v in station.items()
-                if k not in ("lat", "lon")
-            }
+            properties = {k: v for k, v in station.items() if k not in ("lat", "lon")}
 
             feature = {
                 "type": "Feature",
-                "geometry": {
-                    "type": "Point",
-                    "coordinates": [float(lon), float(lat)]
-                },
-                "properties": properties
+                "geometry": {"type": "Point", "coordinates": [float(lon), float(lat)]},
+                "properties": properties,
             }
 
             features.append(feature)
 
-        geojson_data = {
-            "type": "FeatureCollection",
-            "features": features
-        }
+        geojson_data = {"type": "FeatureCollection", "features": features}
 
         with open(data_dir / "stations.geojson", "w", encoding="utf-8") as f:
             json.dump(geojson_data, f, ensure_ascii=False, indent=2)
@@ -901,7 +910,7 @@ def generate_map():
             location=[50.636, 3.063],
             zoom_start=13,
             tiles="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
-            attr='&copy; OpenStreetMap France | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            attr='&copy; OpenStreetMap France | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         )
 
         folium.GeoJson(
@@ -909,8 +918,8 @@ def generate_map():
             name="Stations V'Lille",
             popup=folium.GeoJsonPopup(
                 fields=["name", "capacity", "post_code"],
-                aliases=["Station :", "Capacité :", "Code postal :"]
-            )
+                aliases=["Station :", "Capacité :", "Code postal :"],
+            ),
         ).add_to(m)
 
         carte_path = data_dir / "carte_stations.html"
@@ -935,7 +944,6 @@ def collect(interval=None, duration=None, until=None, once=False):
     nombre_releves = 0
 
     try:
-
         with open(config_path, "r", encoding="utf-8") as file:
             config = yaml.safe_load(file)
 
@@ -960,9 +968,9 @@ def collect(interval=None, duration=None, until=None, once=False):
         if until is not None:
             if isinstance(until, str):
                 try:
-                    until = datetime.strptime(
-                        until, "%Y-%m-%d %H:%M"
-                    ).replace(tzinfo=ZoneInfo("Europe/Paris"))
+                    until = datetime.strptime(until, "%Y-%m-%d %H:%M").replace(
+                        tzinfo=ZoneInfo("Europe/Paris")
+                    )
                 except ValueError as error:
                     logger.error("Format de date invalide pour --until : %s", error)
                     raise
@@ -1004,12 +1012,8 @@ def collect(interval=None, duration=None, until=None, once=False):
             raise ValueError(error)
 
         station_status_url = next(
-            (
-                feed["url"]
-                for feed in feeds
-                if feed.get("name") == "station_status"
-            ),
-            None
+            (feed["url"] for feed in feeds if feed.get("name") == "station_status"),
+            None,
         )
 
         if station_status_url is None:
@@ -1032,7 +1036,6 @@ def collect(interval=None, duration=None, until=None, once=False):
         date_fin = time.monotonic() + duration if duration is not None else None
 
         while True:
-
             maintenant = datetime.now(ZoneInfo("Europe/Paris"))
 
             if until is not None and maintenant >= until:
@@ -1042,7 +1045,6 @@ def collect(interval=None, duration=None, until=None, once=False):
                 break
 
             try:
-
                 response = requests.get(station_status_url, timeout=15)
                 response.raise_for_status()
                 data = response.json()
@@ -1050,14 +1052,12 @@ def collect(interval=None, duration=None, until=None, once=False):
                 last_updated = data["last_updated"]
 
                 date_releve = datetime.fromtimestamp(
-                    last_updated,
-                    tz=ZoneInfo("Europe/Paris")
+                    last_updated, tz=ZoneInfo("Europe/Paris")
                 )
 
                 timestamp = date_releve.isoformat(timespec="seconds")
 
                 if timestamp != dernier_timestamp:
-
                     stations = data["data"]["stations"]
 
                     nom_fichier = date_releve.strftime("%Y-%m-%d") + ".csv"
@@ -1071,41 +1071,37 @@ def collect(interval=None, duration=None, until=None, once=False):
                         "is_installed",
                         "is_renting",
                         "is_returning",
-                        "last_reported"
+                        "last_reported",
                     ]
 
                     with open(
-                        chemin_fichier,
-                        "a",
-                        encoding="utf-8",
-                        newline=""
+                        chemin_fichier, "a", encoding="utf-8", newline=""
                     ) as file:
+                        writer = csv.DictWriter(file, fieldnames=colonnes)
 
-                        writer = csv.DictWriter(
-                            file,
-                            fieldnames=colonnes
-                        )
-
-                        if not chemin_fichier.exists() or chemin_fichier.stat().st_size == 0:
+                        if (
+                            not chemin_fichier.exists()
+                            or chemin_fichier.stat().st_size == 0
+                        ):
                             writer.writeheader()
 
                         for station in stations:
-
                             last_reported = datetime.fromtimestamp(
-                                station["last_reported"],
-                                tz=ZoneInfo("Europe/Paris")
+                                station["last_reported"], tz=ZoneInfo("Europe/Paris")
                             ).isoformat(timespec="seconds")
 
-                            writer.writerow({
-                                "timestamp": timestamp,
-                                "station_id": station["station_id"],
-                                "bikes": station["num_bikes_available"],
-                                "docks": station["num_docks_available"],
-                                "is_installed": station["is_installed"],
-                                "is_renting": station["is_renting"],
-                                "is_returning": station["is_returning"],
-                                "last_reported": last_reported
-                            })
+                            writer.writerow(
+                                {
+                                    "timestamp": timestamp,
+                                    "station_id": station["station_id"],
+                                    "bikes": station["num_bikes_available"],
+                                    "docks": station["num_docks_available"],
+                                    "is_installed": station["is_installed"],
+                                    "is_renting": station["is_renting"],
+                                    "is_returning": station["is_returning"],
+                                    "last_reported": last_reported,
+                                }
+                            )
 
                     dernier_timestamp = timestamp
                     nombre_releves += 1
@@ -1116,9 +1112,8 @@ def collect(interval=None, duration=None, until=None, once=False):
                 requests.RequestException,
                 KeyError,
                 ValueError,
-                StopIteration
+                StopIteration,
             ) as error:
-
                 logger.error("Erreur pendant la collecte : %s", error)
 
             if once:
@@ -1149,7 +1144,7 @@ def collect(interval=None, duration=None, until=None, once=False):
         KeyError,
         OSError,
         ValueError,
-        TypeError
+        TypeError,
     ) as error:
         logger.error("Impossible de démarrer la collecte : %s", error)
 
