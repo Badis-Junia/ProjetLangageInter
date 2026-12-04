@@ -760,11 +760,37 @@ def collect(interval=None, duration=None, until=None, once=False):
         response.raise_for_status()
         gbfs_data = response.json()
 
+        gbfs_data = response.json()
+
+        data = gbfs_data.get("data", {})
+
+
+        feeds = data.get("feeds")
+
+        if feeds is None:
+            for langue, contenu in data.items():
+                if isinstance(contenu, dict) and "feeds" in contenu:
+                    feeds = contenu["feeds"]
+                    break
+
+        if not feeds:
+            raise ValueError(
+                f"Flux GBFS introuvables. "
+                f"Version : {gbfs_data.get('version')}, "
+                f"Clés de data : {list(data.keys())}"
+            )
+
         station_status_url = next(
-            feed["url"]
-            for feed in gbfs_data["data"]["feeds"]
-            if feed["name"] == "station_status"
+            (
+                feed["url"]
+                for feed in feeds
+                if feed.get("name") == "station_status"
+            ),
+            None
         )
+
+        if station_status_url is None:
+            raise ValueError("Flux station_status introuvable.")
 
         
         dernier_timestamp = None
@@ -922,3 +948,5 @@ def collect(interval=None, duration=None, until=None, once=False):
         print(f"Début : {debut.strftime('%d/%m/%Y %H:%M:%S')}")
         print(f"Fin : {fin.strftime('%d/%m/%Y %H:%M:%S')}")
         print(f"Durée : {duree}")
+
+collect()
