@@ -710,30 +710,52 @@ def generate_map():
 
 
 
-def collect(interval=None, duration=None):
 
-    
+def collect(interval=None, duration=None, until=None, once=False):
+
     config_path = Path.home() / ".config" / "velo" / "config.yaml"
 
-    with open(config_path, "r", encoding="utf-8") as file:
-        config = yaml.safe_load(file)
-
-    
-    if interval is None:
-        interval = config["collect"]["interval_seconds"]
-
-    if interval < 60:
-        raise ValueError("L'intervalle doit être au minimum de 60 secondes.")
-
-    
-    data_folder = Path(config["data"]["folder"])
-    history_folder = data_folder / "vlille" / "history"
-    history_folder.mkdir(parents=True, exist_ok=True)
-
-    
-    gbfs_url = config["network"]["gbfs_url"]
+    debut = datetime.now(ZoneInfo("Europe/Paris"))
+    fin = None
+    nombre_releves = 0
 
     try:
+        
+        with open(config_path, "r", encoding="utf-8") as file:
+            config = yaml.safe_load(file)
+
+        if interval is None:
+            interval = config["collect"]["interval_seconds"]
+
+        if interval < 60:
+            raise ValueError("L'intervalle doit être au minimum de 60 secondes.")
+
+        if duration is not None and until is not None:
+            raise ValueError("--duration et --until ne peuvent pas être utilisés ensemble.")
+
+        if duration is not None and duration <= 0:
+            raise ValueError("La durée doit être positive.")
+
+        
+        if until is not None:
+            if isinstance(until, str):
+                until = datetime.strptime(
+                    until, "%Y-%m-%d %H:%M"
+                ).replace(tzinfo=ZoneInfo("Europe/Paris"))
+            elif until.tzinfo is None:
+                until = until.replace(tzinfo=ZoneInfo("Europe/Paris"))
+
+            if until <= debut:
+                raise ValueError("La date de fin doit être dans le futur.")
+
+        
+        data_folder = Path(config["data"]["folder"])
+        history_folder = data_folder / "vlille" / "history"
+        history_folder.mkdir(parents=True, exist_ok=True)
+
+        
+        gbfs_url = config["network"]["gbfs_url"]
+
         response = requests.get(gbfs_url, timeout=15)
         response.raise_for_status()
         gbfs_data = response.json()
@@ -744,42 +766,40 @@ def collect(interval=None, duration=None):
             if feed["name"] == "station_status"
         )
 
-    except (requests.RequestException, KeyError, StopIteration) as error:
-        logging.error("Impossible de récupérer le flux GBFS : %s", error)
-        return
+        
+        dernier_timestamp = None
 
-    
-    dernier_timestamp = None
+        fichiers = sorted(history_folder.glob("*.csv"), reverse=True)
 
-    fichiers = sorted(history_folder.glob("*.csv"))
-
-    if fichiers:
-        with open(fichiers[-1], "r", encoding="utf-8", newline="") as file:
-            lignes = list(csv.DictReader(file))
+        for chemin in fichiers:
+            with open(chemin, "r", encoding="utf-8", newline="") as file:
+                lignes = list(csv.DictReader(file))
 
             if lignes:
                 dernier_timestamp = lignes[-1]["timestamp"]
+                break
 
-    
-    debut = datetime.now(ZoneInfo("Europe/Paris"))
-    fin = None
-    nombre_releves = 0
+        
+        date_fin = time.monotonic() + duration if duration is not None else None
 
-    if duration is not None:
-        date_fin = time.monotonic() + duration
-    else:
-        date_fin = None
+        
+        while True:
 
-    try:
-        while date_fin is None or time.monotonic() < date_fin:
+            
+            maintenant = datetime.now(ZoneInfo("Europe/Paris"))
+
+            if until is not None and maintenant >= until:
+                break
+
+            if date_fin is not None and time.monotonic() >= date_fin:
+                break
 
             try:
+                
                 response = requests.get(station_status_url, timeout=15)
                 response.raise_for_status()
-
                 data = response.json()
 
-                
                 last_updated = data["last_updated"]
 
                 date_releve = datetime.fromtimestamp(
@@ -787,7 +807,6 @@ def collect(interval=None, duration=None):
                     tz=ZoneInfo("Europe/Paris")
                 )
 
-                # mon timestamp que je vais utiliser
                 timestamp = date_releve.isoformat(timespec="seconds")
 
                 
@@ -818,12 +837,16 @@ def collect(interval=None, duration=None):
                         newline=""
                     ) as file:
 
-                        writer = csv.DictWriter(file, fieldnames=colonnes)
+                        writer = csv.DictWriter(
+                            file,
+                            fieldnames=colonnes
+                        )
 
-                        if chemin_fichier.stat().st_size == 0:
+                        if not chemin_fichier.exists() or chemin_fichier.stat().st_size == 0:
                             writer.writeheader()
 
                         for station in stations:
+
                             last_reported = datetime.fromtimestamp(
                                 station["last_reported"],
                                 tz=ZoneInfo("Europe/Paris")
@@ -845,24 +868,57 @@ def collect(interval=None, duration=None):
 
                     logging.info("Relevé enregistré : %s", timestamp)
 
-            except (requests.RequestException, KeyError, ValueError) as error:
+            except (
+                requests.RequestException,
+                KeyError,
+                ValueError,
+                StopIteration
+            ) as error:
+
                 logging.error("Erreur pendant la collecte : %s", error)
 
             
+            if once:
+                break
+
+            
+            attente = interval
+
             if date_fin is not None:
                 temps_restant = date_fin - time.monotonic()
+                attente = min(attente, temps_restant)
 
-                if temps_restant <= 0:
-                    break
+            if until is not None:
+                temps_restant = (
+                    until - datetime.now(ZoneInfo("Europe/Paris"))
+                ).total_seconds()
+                attente = min(attente, temps_restant)
 
-                time.sleep(min(interval, temps_restant))
-            else:
-                time.sleep(interval)
+            if attente <= 0:
+                break
+
+            time.sleep(attente)
 
     except KeyboardInterrupt:
         logging.info("Collecte interrompue par l'utilisateur.")
 
-    
-    fin = datetime.now(ZoneInfo("Europe/Paris"))
+    except (
+        requests.RequestException,
+        KeyError,
+        OSError,
+        ValueError,
+        TypeError
+    ) as error:
+        logging.error("Impossible de démarrer la collecte : %s", error)
 
-collect()
+    finally:
+        fin = datetime.now(ZoneInfo("Europe/Paris"))
+
+        
+        duree = fin - debut
+
+        print("\n--- Bilan de la collecte ---")
+        print(f"Nombre de relevés : {nombre_releves}")
+        print(f"Début : {debut.strftime('%d/%m/%Y %H:%M:%S')}")
+        print(f"Fin : {fin.strftime('%d/%m/%Y %H:%M:%S')}")
+        print(f"Durée : {duree}")
