@@ -1,18 +1,9 @@
-import pytest
-from unittest.mock import patch, Mock
+from unittest.mock import Mock, patch
 
 from projet.functions import (
     favorite_state,
-    favorite_add,
     station_list,
     station_search,
-    refresh,
-    velo_status,
-    dashboard,
-    alerts,
-    generate_map,
-    PROJECT_DIR,
-    FAVORITES_FILE,
 )
 
 

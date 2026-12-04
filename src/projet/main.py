@@ -1,9 +1,24 @@
 import argparse
-from projet.functions import station_list, station_search, refresh, velo_status, dashboard, alerts, generate_map, collect
-from projet.functions import init_parser as initialisation
-from projet.functions import favorite_add, favorite_delete, favorite_state
+import sys
 from pathlib import Path
+
 import yaml
+
+from projet.functions import (
+    alerts,
+    collect,
+    dashboard,
+    favorite_add,
+    favorite_delete,
+    favorite_state,
+    generate_map,
+    refresh,
+    station_list,
+    station_search,
+    velo_status,
+)
+from projet.functions import init_parser as initialisation
+
 
 def main():
     config_dir = Path.home() / ".config" / "velo"
@@ -137,7 +152,7 @@ def main():
     Pour plus d'informations :
       velo -h
     """)
-        exit()
+        sys.exit()
 
 if __name__ == "__main__":
     main()
