@@ -1,9 +1,11 @@
+import json
 from unittest.mock import Mock, patch
-import pytest, json, logging
 
+import pytest
 from projet.functions import (
-    favorite_state,
     favorite_add,
+    favorite_state,
+    favorite_delete,
     station_list,
     station_search,
 )
@@ -157,8 +159,38 @@ def test_favorite_add(tmp_path):
     assert result["Rihour"]["station_id"] == "10"
 
 
-def test_favorite_delete():
-    pass
+def test_favorite_delete(tmp_path):
+    fake_favorites = {
+        "Rue de Gand": {
+            "station_id": "30",
+            "num_bikes_available": 5,
+            "vehicle_types_available": [{"count": 5, "vehicle_type_id": "bike"}],
+            "num_docks_available": 14,
+            "is_installed": True,
+            "is_renting": True,
+            "is_returning": True,
+            "last_reported": 1796294329,
+        }
+    }
+
+    fake_response = Mock()
+    fake_response.status_code = 200
+    fake_response.json.return_value = fake_favorites
+
+    fake_file = tmp_path / "favorites.json"
+
+    with fake_file.open("w", encoding="utf-8") as file:
+        json.dump(fake_favorites, file)
+
+    with patch("projet.functions.FAVORITES_FILE", fake_file):
+        favorite_delete(30)
+
+    with fake_file.open("r", encoding="utf-8") as file:
+        # on lit les deux premiers caractères, si on a {}
+        # ça veut dire que le favorite a été delete et que le
+        # dico du fichier json est vide
+        characters = file.read(2)
+        assert characters == "{}"
 
 
 def test_alerts():
