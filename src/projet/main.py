@@ -1,5 +1,5 @@
 import argparse
-from projet.functions import station_list, station_search, refresh, velo_status, dashboard, alerts, generate_map
+from projet.functions import station_list, station_search, refresh, velo_status, dashboard, alerts, generate_map, collect
 from projet.functions import init_parser as initialisation
 from projet.functions import favorite_add, favorite_delete, favorite_state
 from pathlib import Path
@@ -103,6 +103,14 @@ def main():
             favorite_delete(args.station)
         else:
             favorite_state()
+    elif args.commande == "collect":
+        collect(
+            interval=args.interval,
+            duration=args.duration,
+            until=args.until,
+            once=args.once
+        )
+
     elif args.commande == "dashboard":
         dashboard(refresh_seconds=args.refresh)
 
