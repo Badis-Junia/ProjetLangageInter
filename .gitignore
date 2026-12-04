@@ -1,8 +1,7 @@
-
 src/projet/__pycache__/__init__.cpython-312.pyc
 src/projet/__pycache__/functions.cpython-312.pyc
 src/projet/__pycache__/main.cpython-312.pyc
 tests/test_commandes.cpy
 tests/test_commandes.cpy
 src/projet/favorites/*
-
+tests/test_commandes.cpython-312-pytest-9.2.0.pyc
