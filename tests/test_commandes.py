@@ -3,11 +3,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-import pytest
 from projet.functions import (
     favorite_add,
-    favorite_state,
     favorite_delete,
+    favorite_state,
     station_list,
     station_search,
 )
