@@ -668,7 +668,7 @@ def alerts(low_bikes, low_docks, afficher=True):
 # ----------------------------------------------------------------------------
 
 
-def dashboard(refresh_seconds: int | None = None):
+def dashboard(refresh_seconds: int):
     console = Console()
     data_dir = Path.home() / ".local" / "share" / "velo"
     config_dir = Path.home() / ".config" / "velo"
@@ -1160,17 +1160,10 @@ def collect(interval=None, duration=None, until=None, once=False):
         logger.info("Durée : %s", duree)
 
 
-
-
-
-
-
-
 def history(date_from=None, date_to=None):
     config_path = Path.home() / ".config" / "velo" / "config.yaml"
 
     try:
-        
         with open(config_path, "r", encoding="utf-8") as file:
             config = yaml.safe_load(file)
 
@@ -1179,7 +1172,6 @@ def history(date_from=None, date_to=None):
 
         interval = config["collect"]["interval_seconds"]
 
-        
         if date_from is not None:
             date_from = datetime.strptime(date_from, "%Y-%m-%d").date()
 
@@ -1189,7 +1181,6 @@ def history(date_from=None, date_to=None):
         if date_from and date_to and date_from > date_to:
             raise ValueError("La date de début doit précéder la date de fin.")
 
-        
         fichiers = sorted(history_folder.glob("*.csv"))
 
         if not fichiers:
@@ -1199,7 +1190,6 @@ def history(date_from=None, date_to=None):
             )
             return
 
-        
         releves = set()
 
         for fichier in fichiers:
@@ -1210,30 +1200,23 @@ def history(date_from=None, date_to=None):
                     try:
                         timestamp = datetime.fromisoformat(ligne["timestamp"])
 
-                        
                         if date_from and timestamp.date() < date_from:
                             continue
 
                         if date_to and timestamp.date() > date_to:
                             continue
 
-                        
-                        
                         releves.add(timestamp)
 
                     except (ValueError, KeyError, TypeError):
-                        logger.warning(
-                            "Ligne invalide ignorée dans %s", fichier.name
-                        )
+                        logger.warning("Ligne invalide ignorée dans %s", fichier.name)
 
-        
         releves = sorted(releves)
 
         if not releves:
             logger.info("Aucun relevé trouvé pour cette sélection.")
             return
 
-        
         seuil = interval * 3
 
         periodes = []
@@ -1242,7 +1225,6 @@ def history(date_from=None, date_to=None):
         nombre = 1
 
         for timestamp in releves[1:]:
-
             ecart = (timestamp - precedent).total_seconds()
 
             if ecart <= seuil:
@@ -1255,10 +1237,8 @@ def history(date_from=None, date_to=None):
 
             precedent = timestamp
 
-        
         periodes.append((debut, precedent, nombre))
 
-        
         nombre_total = sum(p[2] for p in periodes)
 
         logger.info(
@@ -1278,7 +1258,6 @@ def history(date_from=None, date_to=None):
         )
 
         for numero, (debut, fin, nombre) in enumerate(periodes, start=1):
-
             duree = fin - debut
             secondes = int(duree.total_seconds())
 
@@ -1300,3 +1279,62 @@ def history(date_from=None, date_to=None):
         logger.error("Erreur lors de la lecture de l'historique : %s", error)
         raise
 
+
+# Ruff veut absolument mettre ça comme ça c'est moche mais sinon j'ai des erreurs
+def query(
+    metriques: list[str],
+    date: str,
+    date_from: str,
+    date_to: str,
+    periods: list[int],
+    days: str | list[str],
+    hours: str,
+    station_id: int | str,
+    by: str,
+    top: int,
+    afficher: bool = True,
+):
+    config_path = Path.home() / ".config" / "velo" / "config.yaml"
+
+    try:
+        with open(config_path, "r", encoding="utf-8") as file:
+            config = yaml.safe_load(file)
+
+        data_folder = Path(config["data"]["folder"])
+        history_folder = data_folder / "vlille" / "history"
+
+        fichiers = sorted(history_folder.glob("*.csv"))
+        if not fichiers:
+            logger.info("Aucun historique disponbile")
+            return
+
+        lignes_valides = []
+
+        for fichier in fichiers:
+            with open(fichier, "r", encoding="utf-8") as file:
+                reader = csv.DictReader(file)
+
+                for ligne in reader:
+                    try:
+                        heure = datetime.fromisoformat(ligne["timestamp"])
+                        bikes = int(ligne["bikes"])
+                        docks = int(ligne["docks"])
+                        stations_id = str(ligne["station_id"])
+
+                        lignes_valides.append(
+                            {
+                                "timestamp": heure,
+                                "bikes": bikes,
+                                "docks": docks,
+                                "station_id": stations_id,
+                            }
+                        )
+                    except (ValueError, KeyError, TypeError):
+                        # normalement devrait pas y avoir de lignes invalides mais on sait jamais
+                        logger.warning("Ligne invalide ignorée dans %s", fichier.name)
+
+        # TODO: faut filtrer à partir des options et du coup appliquer les métriques puis faire le regroupement
+
+    except (OSError, KeyError, ValueError, TypeError) as error:
+        logger.error("Erreur lors de l'exécution de la requête : %s", error)
+        raise
