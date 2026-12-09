@@ -1158,3 +1158,145 @@ def collect(interval=None, duration=None, until=None, once=False):
         logger.info("Début : %s", debut.strftime("%d/%m/%Y %H:%M:%S"))
         logger.info("Fin : %s", fin.strftime("%d/%m/%Y %H:%M:%S"))
         logger.info("Durée : %s", duree)
+
+
+
+
+
+
+
+
+def history(date_from=None, date_to=None):
+    config_path = Path.home() / ".config" / "velo" / "config.yaml"
+
+    try:
+        
+        with open(config_path, "r", encoding="utf-8") as file:
+            config = yaml.safe_load(file)
+
+        data_folder = Path(config["data"]["folder"])
+        history_folder = data_folder / "vlille" / "history"
+
+        interval = config["collect"]["interval_seconds"]
+
+        
+        if date_from is not None:
+            date_from = datetime.strptime(date_from, "%Y-%m-%d").date()
+
+        if date_to is not None:
+            date_to = datetime.strptime(date_to, "%Y-%m-%d").date()
+
+        if date_from and date_to and date_from > date_to:
+            raise ValueError("La date de début doit précéder la date de fin.")
+
+        
+        fichiers = sorted(history_folder.glob("*.csv"))
+
+        if not fichiers:
+            logger.info(
+                "Aucun historique disponible. "
+                "Lancez 'velo collect' pour enregistrer des relevés."
+            )
+            return
+
+        
+        releves = set()
+
+        for fichier in fichiers:
+            with open(fichier, "r", encoding="utf-8", newline="") as file:
+                reader = csv.DictReader(file)
+
+                for ligne in reader:
+                    try:
+                        timestamp = datetime.fromisoformat(ligne["timestamp"])
+
+                        
+                        if date_from and timestamp.date() < date_from:
+                            continue
+
+                        if date_to and timestamp.date() > date_to:
+                            continue
+
+                        
+                        
+                        releves.add(timestamp)
+
+                    except (ValueError, KeyError, TypeError):
+                        logger.warning(
+                            "Ligne invalide ignorée dans %s", fichier.name
+                        )
+
+        
+        releves = sorted(releves)
+
+        if not releves:
+            logger.info("Aucun relevé trouvé pour cette sélection.")
+            return
+
+        
+        seuil = interval * 3
+
+        periodes = []
+        debut = releves[0]
+        precedent = releves[0]
+        nombre = 1
+
+        for timestamp in releves[1:]:
+
+            ecart = (timestamp - precedent).total_seconds()
+
+            if ecart <= seuil:
+                nombre += 1
+            else:
+                periodes.append((debut, precedent, nombre))
+
+                debut = timestamp
+                nombre = 1
+
+            precedent = timestamp
+
+        
+        periodes.append((debut, precedent, nombre))
+
+        
+        nombre_total = sum(p[2] for p in periodes)
+
+        logger.info(
+            "Historique %s : %s périodes, %s relevés",
+            config["network"]["name"],
+            len(periodes),
+            nombre_total,
+        )
+
+        logger.info(
+            "%-5s %-20s %-20s %-15s %s",
+            "#",
+            "Début",
+            "Fin",
+            "Durée",
+            "Relevés",
+        )
+
+        for numero, (debut, fin, nombre) in enumerate(periodes, start=1):
+
+            duree = fin - debut
+            secondes = int(duree.total_seconds())
+
+            heures, reste = divmod(secondes, 3600)
+            minutes = reste // 60
+
+            duree_affichee = f"{heures} h {minutes:02d}"
+
+            logger.info(
+                "%-5s %-20s %-20s %-15s %s",
+                numero,
+                debut.strftime("%d/%m/%Y %H:%M"),
+                fin.strftime("%d/%m/%Y %H:%M"),
+                duree_affichee,
+                nombre,
+            )
+
+    except (OSError, KeyError, ValueError, TypeError) as error:
+        logger.error("Erreur lors de la lecture de l'historique : %s", error)
+        raise
+

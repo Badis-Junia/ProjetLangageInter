@@ -16,6 +16,7 @@ from projet.functions import (
     station_list,
     station_search,
     velo_status,
+    history
 )
 from projet.functions import init_parser as initialisation
 
@@ -77,10 +78,12 @@ def main():
     collect_parser.add_argument("--until", type=str)
     collect_parser.add_argument("--once", action="store_true")
 
-
-    history_parser = subparsers.add_parser("history", help="Affiche les périodes et relevés enregistrés")
-    history_parser.add_argument("--from", type=str)
-    history_parser.add_argument("--to", type=str)
+    history_parser = subparsers.add_parser(
+        "history",
+        help="Affiche les périodes et relevés enregistrés"
+    )
+    history_parser.add_argument("--from", dest="date_from", type=str)
+    history_parser.add_argument("--to", dest="date_to", type=str)
 
 
     query_parser = subparsers.add_parser("query", help="Analyser l'historique du réseau")
@@ -94,6 +97,8 @@ def main():
     query_parser.add_argument("--station", type=str, help="ID d'une station")
     query_parser.add_argument("--by", choices=["station", "hour", "weekday", "day"], help="Regroupe les résultats")
     query_parser.add_argument("--top", type=int, help="Limite le nombre de résultats affichés")
+
+
 
     args = parser.parse_args()
     if args.commande == "station":
@@ -128,6 +133,12 @@ def main():
 
     elif args.commande == "dashboard":
         dashboard(refresh_seconds=args.refresh)
+
+    elif args.commande == "history":
+        history(
+            date_from=args.date_from,
+            date_to=args.date_to
+        )
 
     elif args.commande == "alerts":
         alerts(low_bikes = args.low_bikes, low_docks=args.low_docks)
