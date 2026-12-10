@@ -9,15 +9,17 @@ from projet.functions import (
     favorite_state,
     station_list,
     station_search,
+    velo_status,
+    refresh,
 )
 
 
-@pytest.fixture()
 def test_station_list(caplog):
     """
     caplog va capturer caplog (donc ce qui sort dans le logger) ce qui va permettre de regarder
     si ce qui est capturé est bien ce qui est attendu par l'appel
     """
+    caplog.set_level("INFO", logger="projet.functions")
     fake_data = {
         "data": {
             "stations": [
@@ -41,8 +43,8 @@ def test_station_list(caplog):
     assert "100    Saint Maur" in caplog.text
 
 
-@pytest.fixture()
 def test_station_search(caplog):
+    caplog.set_level("INFO", logger="projet.functions")
     fake_data = {
         "data": {
             "stations": [
@@ -62,18 +64,8 @@ def test_station_search(caplog):
     assert "001    Rihour" in caplog.text
 
 
-def test_refresh():
-    # je n'ai strictement aucune idée de comment tester le refresh tel qu'il est
-    pass
-
-
-def test_status():
-    # aucune idée non plus je le cache pas
-    pass
-
-
-@pytest.fixture()
 def test_favorite_state(caplog):
+    caplog.set_level("INFO", logger="projet.functions")
     fake_data = {
         "Rue de Gand": {
             "station_id": "30",
@@ -91,13 +83,13 @@ def test_favorite_state(caplog):
     fake_response.status_code = 200
     fake_response.json.return_value = fake_data
 
-    favorite_state()
+    with patch("projet.functions.requests.get", return_value=fake_response):
+        favorite_state()
 
     assert "ID    Station               Vélos  Places" in caplog.text
     assert "030   Rue de Gand" in caplog.text
 
 
-@pytest.fixture()
 def test_favorite_state_vide(caplog):
     fake_data = {}
 
@@ -105,7 +97,8 @@ def test_favorite_state_vide(caplog):
     fake_response.status_code = 200
     fake_response.json.return_value = fake_data
 
-    favorite_state()
+    with patch("projet.functions.requests.get", return_value=fake_response):
+        favorite_state()
 
     assert "" in caplog.text
 
@@ -208,7 +201,7 @@ def test_favorite_delete(tmp_path):
         assert characters == "{}"
 
 
-def test_favorite_delete_vide(tmp_path):
+def test_favorite_delete_not_found(tmp_path):
     fake_favorites = {
         "Rue de Gand": {
             "station_id": "30",
@@ -239,9 +232,199 @@ def test_favorite_delete_vide(tmp_path):
         assert "Station absente du fichier favorites.json" in str(excinfo.value)
 
 
-def test_alerts(caplog):
-    pass
+def test_favorite_delete_vide(tmp_path, caplog):
+    caplog.set_level("INFO", logger="projet.functions")
+    fake_favorites = {}
+
+    fake_response = Mock()
+    fake_response.status_code = 200
+    fake_response.json.return_value = fake_favorites
+
+    fake_file = tmp_path / "favorites.json"
+
+    with fake_file.open("w", encoding="utf-8") as file:
+        json.dump(fake_favorites, file)
+
+    with patch("projet.functions.FAVORITES_FILE", fake_file):
+        favorite_delete(30)
+        assert "Aucun favori n'existe pour le moment." in caplog.text
 
 
-def test_dashboard():
-    pass
+def test_refresh(tmp_path):
+    data_dir = tmp_path / ".local" / "share" / "velo"
+    data_dir.mkdir(parents=True)
+
+    fake_data = [
+        {
+            "last_updated": 1796294329,
+            "data": {
+                "stations": [
+                    {"station_id": "1", "name": "Rihour"},
+                    {"station_id": "2", "name": "République"},
+                ]
+            },
+        },
+        {
+            "last_updated": 1796294329,
+            "data": {"name": "V'Lille"},
+        },
+        {
+            "last_updated": 1796294329,
+            "data": {"vehicle_types": []},
+        },
+    ]
+
+    fake_responses = []
+
+    for data in fake_data:
+        response = Mock()
+        response.status_code = 200
+        response.raise_for_status.return_value = None
+        response.json.return_value = data
+        response.content = json.dumps(data).encode("utf-8")
+        fake_responses.append(response)
+
+    with (
+        patch("projet.functions.Path.home", return_value=tmp_path),
+        patch(
+            "projet.functions.requests.get",
+            side_effect=fake_responses,
+        ) as mock_get,
+        patch(
+            "projet.functions.FAVORITES_FILE",
+            tmp_path / "favorites.json",
+        ),
+    ):
+        refresh()
+
+    # Vérifie les trois appels à l'API
+    assert mock_get.call_count == 3
+
+    # Vérifie les fichiers créés
+    assert (data_dir / "station_information.json").exists()
+    assert (data_dir / "system_information.json").exists()
+    assert (data_dir / "vehicle_types.json").exists()
+
+    # Vérifie le contenu du fichier des stations
+    with open(
+        data_dir / "station_information.json",
+        encoding="utf-8",
+    ) as file:
+        result = json.load(file)
+
+    assert len(result["data"]["stations"]) == 2
+    assert result["data"]["stations"][0]["name"] == "Rihour"
+
+    # Vérifie le contenu du fichier système
+    with open(
+        data_dir / "system_information.json",
+        encoding="utf-8",
+    ) as file:
+        result = json.load(file)
+
+    assert result["data"]["name"] == "V'Lille"
+
+    # Vérifie le contenu du fichier des types de véhicules
+    with open(
+        data_dir / "vehicle_types.json",
+        encoding="utf-8",
+    ) as file:
+        result = json.load(file)
+
+    assert result["data"]["vehicle_types"] == []
+
+
+def test_velo_status(tmp_path):
+    data_dir = tmp_path / ".local" / "share" / "velo"
+    data_dir.mkdir(parents=True)
+
+    fake_information = {
+        "data": {
+            "stations": [
+                {"station_id": "1", "name": "Rihour"},
+                {"station_id": "2", "name": "République"},
+                {"station_id": "3", "name": "Lille Flandres"},
+            ]
+        }
+    }
+
+    fake_status = {
+        "data": {
+            "stations": [
+                {
+                    "station_id": "1",
+                    "num_bikes_available": 5,
+                    "num_docks_available": 10,
+                    "is_installed": True,
+                    "is_renting": True,
+                    "is_returning": True,
+                },
+                {
+                    "station_id": "2",
+                    "num_bikes_available": 0,
+                    "num_docks_available": 15,
+                    "is_installed": True,
+                    "is_renting": True,
+                    "is_returning": True,
+                },
+                {
+                    "station_id": "3",
+                    "num_bikes_available": 8,
+                    "num_docks_available": 0,
+                    "is_installed": False,
+                    "is_renting": True,
+                    "is_returning": True,
+                },
+            ]
+        }
+    }
+
+    # Crée le fichier des informations des stations
+    with open(
+        data_dir / "station_information.json",
+        "w",
+        encoding="utf-8",
+    ) as file:
+        json.dump(fake_information, file)
+
+    # Simule la réponse de l'API
+    fake_response = Mock()
+    fake_response.status_code = 200
+    fake_response.raise_for_status.return_value = None
+    fake_response.content = json.dumps(fake_status).encode("utf-8")
+
+    with (
+        patch("projet.functions.Path.home", return_value=tmp_path),
+        patch(
+            "projet.functions.requests.get",
+            return_value=fake_response,
+        ) as mock_get,
+    ):
+        result = velo_status()
+
+    # Vérifie l'appel API
+    mock_get.assert_called_once_with(
+        "https://media.ilevia.fr/opendata/station_status.json",
+        timeout=15,
+    )
+
+    # Vérifie la création du fichier des statuts
+    assert (data_dir / "station_status.json").exists()
+
+    # Vérifie le nombre total de stations
+    assert result["total_stations"] == 3
+
+    # Vérifie les stations en service et hors service
+    assert result["en_service"] == 2
+    assert result["hors_service"] == 1
+
+    # Vérifie les stations vides et pleines
+    assert result["vides"] == 1
+    assert result["pleines"] == 1
+
+    # Vérifie le nombre de vélos et de places disponibles
+    assert result["velos_disponibles"] == 13
+    assert result["places_libres"] == 25
+
+    # Vérifie le taux de remplissage
+    assert result["taux_remplissage"] == 34
