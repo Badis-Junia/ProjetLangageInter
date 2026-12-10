@@ -12,12 +12,12 @@ from projet.functions import (
     favorite_delete,
     favorite_state,
     generate_map,
+    history,
+    query,
     refresh,
     station_list,
     station_search,
     velo_status,
-    history,
-    query,
 )
 from projet.functions import init_parser as initialisation
 

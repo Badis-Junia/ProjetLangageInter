@@ -1700,9 +1700,11 @@ def query(
             if date_fin is not None and timestamp > date_fin:
                 continue
 
-            if periods is not None:
-                if correspondance_periodes[timestamp] not in periods:
-                    continue
+            if (
+                periods is not None
+                and correspondance_periodes[timestamp] not in periods
+            ):
+                continue
 
             if jours is not None and timestamp.weekday() not in jours:
                 continue
@@ -1710,9 +1712,8 @@ def query(
             if heures is not None and timestamp.hour not in heures:
                 continue
 
-            if station_id is not None:
-                if ligne["station_id"] != str(station_id):
-                    continue
+            if station_id is not None and ligne["station_id"] != str(station_id):
+                continue
 
             lignes_filtrees.append(ligne)
 
