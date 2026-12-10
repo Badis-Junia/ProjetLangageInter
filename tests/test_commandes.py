@@ -67,7 +67,8 @@ def test_refresh():
     pass
 
 
-def test_velo_status():
+def test_status():
+    # aucune idée non plus je le cache pas
     pass
 
 
@@ -94,6 +95,19 @@ def test_favorite_state(caplog):
 
     assert "ID    Station               Vélos  Places" in caplog.text
     assert "030   Rue de Gand" in caplog.text
+
+
+@pytest.fixture()
+def test_favorite_state_vide(caplog):
+    fake_data = {}
+
+    fake_response = Mock()
+    fake_response.status_code = 200
+    fake_response.json.return_value = fake_data
+
+    favorite_state()
+
+    assert "" in caplog.text
 
 
 def test_favorite_add(tmp_path):
@@ -194,7 +208,38 @@ def test_favorite_delete(tmp_path):
         assert characters == "{}"
 
 
-def test_alerts():
+def test_favorite_delete_vide(tmp_path):
+    fake_favorites = {
+        "Rue de Gand": {
+            "station_id": "30",
+            "num_bikes_available": 5,
+            "vehicle_types_available": [{"count": 5, "vehicle_type_id": "bike"}],
+            "num_docks_available": 14,
+            "is_installed": True,
+            "is_renting": True,
+            "is_returning": True,
+            "last_reported": 1796294329,
+        }
+    }
+    fake_response = Mock()
+    fake_response.status_code = 200
+    fake_response.json.return_value = fake_favorites
+
+    fake_file = tmp_path / "favorites.json"
+
+    with fake_file.open("w", encoding="utf-8") as file:
+        json.dump(fake_favorites, file)
+
+    with patch("projet.functions.FAVORITES_FILE", fake_file):
+        # on vérifie qu'il raise l'erreur ValueError avec le message attendu
+        # quand la station n'est pas dans les favoris
+        with pytest.raises(ValueError) as excinfo:
+            favorite_delete(40)
+
+        assert "Station absente du fichier favorites.json" in str(excinfo.value)
+
+
+def test_alerts(caplog):
     pass
 
 
