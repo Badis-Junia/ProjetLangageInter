@@ -28,6 +28,20 @@ logging.basicConfig(
 
 
 def init_parser(force: bool = False):
+    """Initialise la configuration et les fichiers de données de V'Lille.
+
+    Crée le fichier config.yaml avec les paramètres par défaut s'il n'existe
+    pas (ou le réécrit si force vaut True), crée le dossier de données puis
+    télécharge les fichiers d'informations du réseau.
+
+    Args:
+        force: Force la recréation du fichier de configuration existant.
+
+    Raises:
+        requests.RequestException: Si le téléchargement des données échoue.
+        OSError: En cas d'erreur d'accès ou d'écriture sur le système de fichiers.
+        ValueError, KeyError, TypeError: Si les données reçues sont invalides.
+    """
     config_dir = Path.home() / ".config" / "velo"
     config_file = config_dir / "config.yaml"
     data_dir = Path.home() / ".local" / "share" / "velo"
@@ -123,6 +137,14 @@ def init_parser(force: bool = False):
 
 
 def station_list():
+    """Récupère et affiche la liste des stations du réseau V'Lille.
+
+    Affiche dans les logs l'identifiant et le nom de chaque station.
+
+    Raises:
+        requests.RequestException: Si la requête HTTP échoue.
+        ValueError, KeyError, TypeError: Si la réponse ne contient pas les données attendues.
+    """
     url = "https://media.ilevia.fr/opendata/station_information.json"
 
     try:
@@ -141,6 +163,18 @@ def station_list():
 
 
 def station_search(search: str):
+    """Recherche des stations par identifiant ou par nom.
+
+    La recherche n'est pas sensible à la casse et accepte une correspondance
+    partielle. Les résultats sont affichés dans les logs.
+
+    Args:
+        search: Texte ou identifiant à rechercher.
+
+    Raises:
+        requests.RequestException: Si la requête HTTP échoue.
+        ValueError, KeyError, TypeError: Si la réponse reçue est invalide.
+    """
     url = "https://media.ilevia.fr/opendata/station_information.json"
 
     try:
@@ -174,6 +208,20 @@ def station_search(search: str):
 
 
 def refresh(afficher: bool = True):
+    """Télécharge et met à jour les données locales du réseau V'Lille.
+
+    Actualise les informations des stations, du système et des types de vélos.
+    Les favoris enregistrés sont également actualisés.
+
+    Args:
+        afficher: Indique si les dates de mise à jour et le nombre de stations
+            doivent être affichés dans les logs.
+
+    Raises:
+        requests.RequestException: Si le téléchargement échoue.
+        OSError: En cas d'erreur de lecture ou d'écriture.
+        ValueError, KeyError, TypeError: Si les données sont invalides.
+    """
     data_dir = Path.home() / ".local" / "share" / "velo"
 
     try:
@@ -296,6 +344,24 @@ def refresh(afficher: bool = True):
 
 
 def velo_status(afficher: bool = True):
+    """Récupère les statuts des stations et calcule les statistiques du réseau.
+
+    Calcule notamment le nombre de stations en service, hors service, vides
+    ou pleines, le nombre de vélos disponibles, de places libres et le taux
+    de remplissage.
+
+    Args:
+        afficher: Indique si les statistiques doivent être affichées dans les logs.
+
+    Returns:
+        dict: Statistiques du réseau avec les clés total_stations, en_service,
+        hors_service, vides, pleines, velos_disponibles, places_libres et
+        taux_remplissage.
+
+    Raises:
+        requests.RequestException: Si la récupération du statut échoue.
+        OSError, ValueError, KeyError, TypeError: En cas de données ou fichiers invalides.
+    """
     data_dir = Path.home() / ".local" / "share" / "velo"
 
     try:
@@ -406,6 +472,12 @@ FAVORITES_FILE = PROJECT_DIR / "favorites" / "favorites.json"
 
 
 def favorite_state():
+    """Affiche les favoris enregistrés et leur disponibilité.
+
+    Lit le fichier favorites.json puis affiche, pour chaque station favorite,
+    son identifiant, le nombre de vélos et le nombre de places disponibles.
+    Signale également les stations vides ou pleines.
+    """
     favorites = {}
 
     if FAVORITES_FILE.exists():
@@ -453,6 +525,21 @@ def favorite_state():
 
 
 def favorite_add(id: int):
+    """Ajoute une station aux favoris.
+
+    Récupère les informations et le statut de la station, vérifie qu'elle
+    existe, qu'elle n'est pas déjà enregistrée et que la limite de dix favoris
+    n'est pas atteinte, puis met à jour le fichier favorites.json.
+
+    Args:
+        id: Identifiant de la station à ajouter.
+
+    Raises:
+        requests.RequestException: Si la récupération des données échoue.
+        ValueError: Si la station est introuvable, déjà favorite, ou si la
+            limite de favoris est atteinte.
+        OSError, KeyError, TypeError: En cas d'erreur de fichier ou de données.
+    """
     urls = [
         "https://media.ilevia.fr/opendata/station_status.json",
         "https://media.ilevia.fr/opendata/station_information.json",
@@ -557,6 +644,15 @@ def favorite_add(id: int):
 
 
 def favorite_delete(id: int):
+    """Supprime une station du fichier des favoris.
+
+    Args:
+        id: Identifiant de la station à retirer des favoris.
+
+    Raises:
+        ValueError: Si aucun favori ne correspond à cet identifiant.
+        OSError: Si le fichier des favoris ne peut pas être écrit.
+    """
     favorites = {}
 
     if FAVORITES_FILE.exists():
@@ -603,7 +699,25 @@ def favorite_delete(id: int):
 
 
 def alerts(low_bikes, low_docks, afficher=True):
+    """Identifie les stations nécessitant une attention particulière.
 
+    Classe les stations comme hors service, presque vides ou presque pleines
+    en fonction de leur statut et des seuils fournis.
+
+    Args:
+        low_bikes: Seuil maximal de vélos disponibles pour signaler une station
+            vide ou presque.
+        low_docks: Seuil maximal de places disponibles pour signaler une station
+            pleine ou presque.
+        afficher: Indique si les alertes doivent être affichées dans les logs.
+
+    Returns:
+        dict: Trois listes, accessibles par les clés hors_service, vides et pleines.
+
+    Raises:
+        OSError, ValueError, KeyError, TypeError: En cas d'erreur de lecture
+            ou de données invalides.
+    """
     data_dir = Path.home() / ".local" / "share" / "velo"
 
     try:
@@ -669,6 +783,22 @@ def alerts(low_bikes, low_docks, afficher=True):
 
 
 def dashboard(refresh_seconds: int):
+    """Lance le tableau de bord interactif du réseau V'Lille.
+
+    Affiche en continu les statistiques du réseau, les favoris et les alertes.
+    Les informations sont actualisées à intervalles réguliers. Le tableau de
+    bord peut être interrompu avec Ctrl+C.
+
+    Args:
+        refresh_seconds: Délai souhaité, en secondes, entre deux actualisations.
+            Une valeur inférieure à 60 est ramenée à 60 secondes. Si la valeur
+            est None, le délai est lu dans la configuration.
+
+    Raises:
+        OSError, ValueError, KeyError, TypeError: En cas de problème de fichier
+            ou de configuration.
+        requests.RequestException: Si la récupération des données échoue.
+    """
     console = Console()
     data_dir = Path.home() / ".local" / "share" / "velo"
     config_dir = Path.home() / ".config" / "velo"
@@ -872,6 +1002,16 @@ def dashboard(refresh_seconds: int):
 
 
 def generate_map():
+    """Génère et ouvre une carte des stations V'Lille.
+
+    Convertit les coordonnées des stations en données GeoJSON, enregistre le
+    fichier stations.geojson, crée une carte Folium avec une fenêtre
+    d'information par station, puis ouvre la carte HTML dans le navigateur.
+
+    Raises:
+        OSError: En cas d'erreur de lecture ou d'écriture.
+        ValueError, KeyError, TypeError: Si les données des stations sont invalides.
+    """
     data_dir = Path.home() / ".local" / "share" / "velo"
 
     try:
@@ -936,7 +1076,30 @@ def generate_map():
 
 
 def collect(interval=None, duration=None, until=None, once=False):
+    """Collecte périodiquement les statuts des stations et les archive en CSV.
 
+    Récupère l'URL du flux station_status depuis le flux GBFS configuré, puis
+    enregistre les relevés dans un fichier CSV quotidien. Un relevé n'est
+    enregistré que si son horodatage diffère du précédent.
+
+    Args:
+        interval: Intervalle entre deux tentatives de collecte, en secondes.
+            Si None, utilise la valeur définie dans la configuration.
+        duration: Durée maximale de la collecte, en secondes.
+        until: Date et heure de fin, sous la forme 'AAAA-MM-JJ HH:MM', ou
+            objet datetime. Une date sans fuseau est interprétée en heure de Paris.
+        once: Si True, effectue une seule tentative de collecte.
+
+    Raises:
+        ValueError: Si les paramètres sont incompatibles ou invalides, ou si
+            le flux GBFS requis est introuvable.
+        requests.RequestException: Si une requête HTTP échoue.
+        OSError, KeyError, TypeError: En cas d'erreur de fichier ou de données.
+
+    Note:
+        Une interruption clavier est interceptée. Un bilan de la collecte est
+        affiché à la fin de l'exécution.
+    """
     config_path = Path.home() / ".config" / "velo" / "config.yaml"
 
     debut = datetime.now(ZoneInfo("Europe/Paris"))
@@ -1161,6 +1324,22 @@ def collect(interval=None, duration=None, until=None, once=False):
 
 
 def history(date_from=None, date_to=None):
+    """Affiche les périodes disponibles dans l'historique des collectes.
+
+    Parcourt les fichiers CSV d'historique, conserve les relevés compris dans
+    l'intervalle de dates demandé, puis regroupe les relevés consécutifs en
+    périodes. Une interruption est considérée lorsqu'un écart dépasse trois
+    fois l'intervalle de collecte configuré.
+
+    Args:
+        date_from: Date de début au format 'AAAA-MM-JJ' (incluse).
+        date_to: Date de fin au format 'AAAA-MM-JJ' (incluse).
+
+    Raises:
+        ValueError: Si les dates sont invalides ou si la date de début suit
+            la date de fin.
+        OSError, KeyError, TypeError: En cas d'erreur de lecture ou de configuration.
+    """
     config_path = Path.home() / ".config" / "velo" / "config.yaml"
 
     try:
@@ -1294,6 +1473,46 @@ def query(
     top: int | None = None,
     afficher: bool = True,
 ):
+    """Interroge l'historique des relevés et calcule des métriques agrégées.
+
+    Charge les relevés CSV, identifie les périodes de collecte, applique les
+    filtres de dates, de périodes, de jours, d'heures et de station, puis
+    calcule les métriques demandées. Les résultats peuvent être regroupés et
+    limités aux premières valeurs d'un classement.
+
+    Args:
+        metriques: Métriques à calculer : avg_bikes (moyenne de vélos),
+            avg_docks (moyenne de places), empty_rate (pourcentage de relevés
+            où la station est vide) et full_rate (pourcentage de relevés où
+            elle est pleine).
+        date: Jour à sélectionner, au format ISO (AAAA-MM-JJ). Incompatible
+            avec date_from et date_to.
+        date_from: Début de l'intervalle de dates ou date-heures au format ISO.
+        date_to: Fin de l'intervalle de dates ou date-heures au format ISO.
+            Une date seule inclut toute la journée.
+        periods: Numéros des périodes de collecte à conserver.
+        days: Jours à conserver, sous forme de liste ou de chaîne séparée par
+            des virgules. Accepte les noms anglais des jours, leurs numéros
+            (lundi = 0), ainsi que 'weekdays' et 'weekend'.
+        hours: Heures à conserver, sous forme de liste, de valeurs séparées
+            par des virgules ou d'une plage telle que '8-18'.
+        station_id: Identifiant de la station à sélectionner.
+        by: Regroupement des résultats : 'station', 'hour', 'weekday' ou 'day'.
+            Si None, les relevés sont agrégés dans un seul groupe.
+        top: Nombre maximal de résultats à conserver après classement selon
+            la première métrique demandée.
+        afficher: Indique si le tableau des résultats doit être affiché dans
+            les logs.
+
+    Returns:
+        list[dict] | None: Liste des résultats calculés, ou None lorsqu'aucun
+        fichier d'historique n'est disponible.
+
+    Raises:
+        ValueError: Si les métriques, filtres ou paramètres sont invalides,
+            ou si aucun relevé ne correspond à la sélection.
+        OSError, KeyError, TypeError: En cas de problème de lecture ou de données.
+    """
     config_path = Path.home() / ".config" / "velo" / "config.yaml"
 
     try:
