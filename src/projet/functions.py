@@ -1282,16 +1282,16 @@ def history(date_from=None, date_to=None):
 
 # Ruff veut absolument mettre ça comme ça c'est moche mais sinon j'ai des erreurs
 def query(
-    metriques: list[str],
-    date: str,
-    date_from: str,
-    date_to: str,
-    periods: list[int],
-    days: str | list[str],
-    hours: str,
-    station_id: int | str,
-    by: str,
-    top: int,
+    metriques: list[str] | None = None,
+    date: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    periods: list[int] | None = None,
+    days: str | list[str | int] | None = None,
+    hours: str | list[int] | None = None,
+    station_id: int | str | None = None,
+    by: str | None = None,
+    top: int | None = None,
     afficher: bool = True,
 ):
     config_path = Path.home() / ".config" / "velo" / "config.yaml"
@@ -1334,7 +1334,346 @@ def query(
                         logger.warning("Ligne invalide ignorée dans %s", fichier.name)
 
         # TODO: faut filtrer à partir des options et du coup appliquer les métriques puis faire le regroupement
+        metriques_valides = {
+            "avg_bikes",
+            "avg_docks",
+            "empty_rate",
+            "full_rate",
+        }
+
+        if not metriques:
+            raise ValueError("Au moins une métrique doit être fournie")
+        if any(m not in metriques_valides for m in metriques):
+            raise ValueError(
+                f"Métrique inconnue. Métriques disponibles : {sorted(metriques_valides)}"
+            )
+
+        if by not in (None, "station", "hour", "weekday", "day"):
+            raise ValueError("Le regroupement doit être station, hour, weekday ou day.")
+
+        if top is not None and top <= 0:
+            raise ValueError("La valeur de --top doit être positive.")
+
+        if date is not None and (date_from is not None or date_to is not None):
+            raise ValueError("--date ne peut pas être utilisé avec --from ou --to.")
+
+        # 2. Création des périodes à partir des relevés disponibles
+
+        interval = config["collect"]["interval_seconds"]
+        seuil = interval * 3
+
+        timestamps = sorted({ligne["timestamp"] for ligne in lignes_valides})
+
+        periodes = []
+        debut_periode = timestamps[0]
+        precedent = timestamps[0]
+        numero_periode = 1
+
+        correspondance_periodes = {}
+
+        for timestamp in timestamps:
+            if timestamp != timestamps[0]:
+                ecart = (timestamp - precedent).total_seconds()
+
+                if ecart > seuil:
+                    periodes.append((numero_periode, debut_periode, precedent))
+                    numero_periode += 1
+                    debut_periode = timestamp
+
+            correspondance_periodes[timestamp] = numero_periode
+            precedent = timestamp
+
+        periodes.append((numero_periode, debut_periode, precedent))
+
+        # 3. Préparation des dates
+
+        def convertir_date(valeur, fin=False):
+            if valeur is None:
+                return None
+
+            resultat = datetime.fromisoformat(valeur)
+
+            if resultat.tzinfo is None:
+                resultat = resultat.replace(tzinfo=ZoneInfo("Europe/Paris"))
+
+            elif resultat.tzinfo != ZoneInfo("Europe/Paris"):
+                resultat = resultat.astimezone(ZoneInfo("Europe/Paris"))
+
+            # Si seule une date est fournie pour la fin, on prend la journée commplète
+            if fin and len(valeur) == 10:
+                resultat = resultat.replace(hour=23, minute=59, second=59)
+
+            return resultat
+
+        if date is not None:
+            date_debut = convertir_date(date)
+            date_fin = date_debut.replace(hour=23, minute=59, second=59)
+        else:
+            date_debut = convertir_date(date_from)
+            date_fin = convertir_date(date_to, fin=True)
+
+        # 4. Préparation des jours
+
+        jours = None
+
+        if days is not None:
+            if isinstance(days, str):
+                jours = days.split(",")
+            else:
+                jours = days
+
+            jours = [str(jour).lower() for jour in jours]
+
+            noms_jours = {
+                "monday": 0,
+                "tuesday": 1,
+                "wednesday": 2,
+                "thursday": 3,
+                "friday": 4,
+                "saturday": 5,
+                "sunday": 6,
+            }
+
+            if jours == ["weekdays"]:
+                jours = [0, 1, 2, 3, 4]
+            elif jours == ["weekend"]:
+                jours = [5, 6]
+            else:
+                jours = [
+                    noms_jours[jour] if jour in noms_jours else int(jour)
+                    for jour in jours
+                ]
+
+            if any(jour not in range(7) for jour in jours):
+                raise ValueError("Jour de la semaine invalide.")
+
+        # 5. Préparation des heures
+
+        heures = None
+
+        if hours is not None:
+            if isinstance(hours, str):
+                if "-" in hours:
+                    heure_debut, heure_fin = map(int, hours.split("-"))
+
+                    if not (0 <= heure_debut <= heure_fin <= 23):
+                        raise ValueError("Plage horaire invalide.")
+
+                    heures = list(range(heure_debut, heure_fin + 1))
+                else:
+                    heures = [int(h) for h in hours.split(",")]
+            else:
+                heures = [int(h) for h in hours]
+
+            if any(h not in range(24) for h in heures):
+                raise ValueError("Heure invalide.")
+
+        # 6. Filtrage des relevés
+
+        lignes_filtrees = []
+
+        for ligne in lignes_valides:
+            timestamp = ligne["timestamp"]
+
+            if date_debut is not None and timestamp < date_debut:
+                continue
+
+            if date_fin is not None and timestamp > date_fin:
+                continue
+
+            if periods is not None:
+                if correspondance_periodes[timestamp] not in periods:
+                    continue
+
+            if jours is not None and timestamp.weekday() not in jours:
+                continue
+
+            if heures is not None and timestamp.hour not in heures:
+                continue
+
+            if station_id is not None:
+                if ligne["station_id"] != str(station_id):
+                    continue
+
+            lignes_filtrees.append(ligne)
+
+        # 7. Vérification des résultats
+
+        if not lignes_filtrees:
+            logger.error("Aucune donnée trouvée pour cette sélection.")
+
+            logger.info("Périodes disponibles :")
+
+            for numero, debut, fin in periodes:
+                logger.info(
+                    "%s : %s - %s",
+                    numero,
+                    debut.strftime("%d/%m/%Y %H:%M"),
+                    fin.strftime("%d/%m/%Y %H:%M"),
+                )
+
+            raise ValueError("Aucune donnée pour cette sélection.")
+
+        releves_utilises = sorted({ligne["timestamp"] for ligne in lignes_filtrees})
+
+        nombre_releves = len(releves_utilises)
+
+        # 8. Détection des interruptions
+
+        interruption = False
+
+        for i in range(1, len(releves_utilises)):
+            ecart = (releves_utilises[i] - releves_utilises[i - 1]).total_seconds()
+
+            if ecart > seuil:
+                interruption = True
+                break
+
+        if interruption:
+            logger.warning("La sélection comporte des interruptions.")
+
+        # 9. Regroupement des données
+
+        groupes = {}
+
+        for ligne in lignes_filtrees:
+            timestamp = ligne["timestamp"]
+
+            if by == "station":
+                cle = ligne["station_id"]
+
+            elif by == "hour":
+                cle = timestamp.hour
+
+            elif by == "weekday":
+                cle = timestamp.weekday()
+
+            elif by == "day":
+                cle = timestamp.date()
+
+            else:
+                cle = "Total"
+
+            if cle not in groupes:
+                groupes[cle] = []
+
+            groupes[cle].append(ligne)
+
+        # 10. Calcul des métriques
+
+        resultats = []
+
+        noms_jours_affichage = [
+            "Lundi",
+            "Mardi",
+            "Mercredi",
+            "Jeudi",
+            "Vendredi",
+            "Samedi",
+            "Dimanche",
+        ]
+
+        for cle, lignes in groupes.items():
+            nombre = len(lignes)
+
+            total_bikes = sum(ligne["bikes"] for ligne in lignes)
+
+            total_docks = sum(ligne["docks"] for ligne in lignes)
+
+            nombre_vides = sum(ligne["bikes"] == 0 for ligne in lignes)
+
+            nombre_pleines = sum(ligne["docks"] == 0 for ligne in lignes)
+
+            resultat = {}
+
+            if by is not None:
+                if by == "weekday":
+                    resultat["Groupe"] = noms_jours_affichage[cle]
+                elif by == "hour":
+                    resultat["Groupe"] = f"{cle} h"
+                elif by == "day":
+                    resultat["Groupe"] = cle.strftime("%d/%m/%Y")
+                else:
+                    resultat["Groupe"] = cle
+
+            if "avg_bikes" in metriques:
+                resultat["avg_bikes"] = total_bikes / nombre
+
+            if "avg_docks" in metriques:
+                resultat["avg_docks"] = total_docks / nombre
+
+            if "empty_rate" in metriques:
+                resultat["empty_rate"] = nombre_vides / nombre * 100
+
+            if "full_rate" in metriques:
+                resultat["full_rate"] = nombre_pleines / nombre * 100
+
+            # Nombre de relevés distincts utilisés dans ce groupe
+            resultat["Relevés"] = len({ligne["timestamp"] for ligne in lignes})
+
+            resultats.append(resultat)
+
+        # 11. Classement et top N
+
+        if top is not None:
+            metrique_tri = metriques[0]
+
+            resultats.sort(
+                key=lambda resultat: resultat[metrique_tri],
+                reverse=True,
+            )
+
+            resultats = resultats[:top]  # on display en partant du haut (top N)
+
+        # 12. Affichage
+
+        if afficher:
+            logger.info(
+                "Données : %s relevés utilisés",
+                nombre_releves,
+            )
+
+            entetes = []
+
+            if by is not None:
+                entetes.append("Groupe")
+
+            entetes.extend(metriques)
+            entetes.append("Relevés")
+
+            logger.info(" | ".join(entetes))
+
+            for resultat in resultats:
+                valeurs = []
+
+                if by is not None:
+                    valeurs.append(str(resultat["Groupe"]))
+
+                for metrique in metriques:
+                    valeur = resultat[metrique]
+
+                    if metrique in ("empty_rate", "full_rate"):
+                        valeurs.append(f"{valeur:.2f} %")
+                    else:
+                        valeurs.append(f"{valeur:.2f}")
+
+                valeurs.append(str(resultat["Relevés"]))
+
+                logger.info(" | ".join(valeurs))
+
+        return resultats
 
     except (OSError, KeyError, ValueError, TypeError) as error:
         logger.error("Erreur lors de l'exécution de la requête : %s", error)
         raise
+
+
+# query(
+#     ["avg_bikes", "avg_docks"],
+#     date_from="2026-12-09",
+#     date_to="2026-12-10",
+#     by="station",
+#     station_id=2,
+#     top=2,
+#     afficher=True,
+# )
