@@ -64,16 +64,7 @@ def test_station_search(caplog):
     assert "001    Rihour" in caplog.text
 
 
-
-
-
-
-
-
-
-@pytest.fixture()
-
-def test_favorite_state(caplog):
+def test_favorite_state(caplog, tmp_path):
     caplog.set_level("INFO", logger="projet.functions")
     fake_data = {
         "Rue de Gand": {
@@ -92,7 +83,14 @@ def test_favorite_state(caplog):
     fake_response.status_code = 200
     fake_response.json.return_value = fake_data
 
-    with patch("projet.functions.requests.get", return_value=fake_response):
+    # favorite_state lit le fichier des favoris : on lui donne un fichier temporaire rempli
+    fake_file = tmp_path / "favorites.json"
+    fake_file.write_text(json.dumps(fake_data), encoding="utf-8")
+
+    with (
+        patch("projet.functions.requests.get", return_value=fake_response),
+        patch("projet.functions.FAVORITES_FILE", fake_file),
+    ):
         favorite_state()
 
     assert "ID    Station               Vélos  Places" in caplog.text

@@ -26,12 +26,6 @@ def main():
     config_dir = Path.home() / ".config" / "velo"
     config_file = config_dir / "config.yaml"
 
-
-    with open(config_file, "r", encoding="utf-8") as f:
-        config = yaml.safe_load(f)
-        low_bikes = config["alerts"]["low_bikes"]
-        low_docks = config["alerts"]["low_docks"]
-
     low_bikes = low_docks = 2
     if config_file.exists():
         with open(config_file, "r", encoding = "utf-8") as f:
