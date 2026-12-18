@@ -26,13 +26,15 @@ def main():
     config_dir = Path.home() / ".config" / "velo"
     config_file = config_dir / "config.yaml"
 
-    low_bikes = low_docks = 2
-    if config_file.exists():
-        with open(config_file, "r", encoding = "utf-8") as f:
-            config = yaml.safe_load(f) or {}
-        low_bikes = config.get("alerts", {}).get("low_bikes", low_bikes)
-        low_docks = config.get("alerts", {}).get("low_docks", low_docks)
+    low_bikes = 2 # valeur arbritraire pour pouvoir remplacer pendant l'appel de config pour éviter l'erreur
+    low_docks = 2
 
+    if config_file.exists():
+        with open(config_file, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
+            alerts_config = config.get("alerts", {})
+            low_bikes = alerts_config.get("low_bikes", low_bikes)
+            low_docks = alerts_config.get("low_docks", low_docks)
 
     parser = argparse.ArgumentParser(description="Pour les vélos")
     subparsers = parser.add_subparsers(dest="commande")
@@ -44,7 +46,7 @@ def main():
 
     subparsers.add_parser("refresh", help="Met à jour les données")
 
-    subparsers.add_parser("map", help="Met à jour les données")
+    subparsers.add_parser("map", help="Affiche une carte interactive")
 
     station_parser = subparsers.add_parser("station", help="Consulter une station")
     station_subparsers = station_parser.add_subparsers(
@@ -150,7 +152,7 @@ def main():
     elif args.commande == "status":
         velo_status()
     elif args.commande == "init":
-        initialisation(force=args.force)
+        initialisation()
     elif args.commande == "map":
         generate_map()
     elif args.commande == "favorites":
@@ -199,6 +201,7 @@ def main():
     Commandes disponibles :
       init          Prépare l'outil
       refresh       Met à jour les données
+      map           Affiche une carte interactive
       station       Consulter les stations
       status        Résumé de l'état du réseau
       favorites     Gérer les favoris
