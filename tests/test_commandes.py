@@ -10,7 +10,7 @@ from projet.functions import (
     station_list,
     station_search,
     velo_status,
-    refresh,
+    refresh
 )
 
 
@@ -63,6 +63,15 @@ def test_station_search(caplog):
     assert "ID     Station" in caplog.text
     assert "001    Rihour" in caplog.text
 
+
+
+
+
+
+
+
+
+@pytest.fixture()
 
 def test_favorite_state(caplog):
     caplog.set_level("INFO", logger="projet.functions")

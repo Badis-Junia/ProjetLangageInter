@@ -26,10 +26,19 @@ def main():
     config_dir = Path.home() / ".config" / "velo"
     config_file = config_dir / "config.yaml"
 
+
     with open(config_file, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f)
         low_bikes = config["alerts"]["low_bikes"]
         low_docks = config["alerts"]["low_docks"]
+
+    low_bikes = low_docks = 2
+    if config_file.exists():
+        with open(config_file, "r", encoding = "utf-8") as f:
+            config = yaml.safe_load(f) or {}
+        low_bikes = config.get("alerts", {}).get("low_bikes", low_bikes)
+        low_docks = config.get("alerts", {}).get("low_docks", low_docks)
+
 
     parser = argparse.ArgumentParser(description="Pour les vélos")
     subparsers = parser.add_subparsers(dest="commande")
@@ -147,7 +156,7 @@ def main():
     elif args.commande == "status":
         velo_status()
     elif args.commande == "init":
-        initialisation()
+        initialisation(force=args.force)
     elif args.commande == "map":
         generate_map()
     elif args.commande == "favorites":
