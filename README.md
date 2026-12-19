@@ -43,10 +43,10 @@ Lancer l'application avec l'environnement `uv` (dans le dossier 'tp8_banque'):
 uv run pytest
 ```
 
-Pour vérifier le formatage (toujours depuis le dossier 'tp8_banque'):
+Pour vérifier le formatage (toujours depuis le dossier 'ProjetLangageInter'):
 
 ```bash
-ruff format --check `src/banque/`
+ruff format --check `src/ProjetLangageInter/`
 ```
 
 ## Pour lancer les commandes
